@@ -66,7 +66,29 @@ Ghi vận đơn và sự kiện outbox trong cùng một transaction SQLite. Rou
 
 ### M3 — Crash-and-Replay Proof
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Merge sau replay khớp golden: 5 dòng, 2.650.000 đồng và cùng SHA-256. Append từ 12 lên 16 dòng khi replay 4 thông điệp.
+**Cách làm (CP3)**
+
+Ghi vào sink trước khi commit offset. Trong hai lượt có sự cố, mình mô phỏng consumer dừng sau khi ghi 4 thông điệp nhưng trước khi commit offset. Khi khởi động lại, consumer nhận lại 4 thông điệp này.
+
+**Kết quả quan sát**
+
+| Lượt đối chứng | Số dòng | Tổng COD (đồng) | SHA-256 |
+| --- | ---: | ---: | --- |
+| Merge không crash (golden) | 5 | 2.650.000 | `f5f29671…98fa56` |
+| Merge sau crash và replay | 5 | 2.650.000 | `f5f29671…98fa56` |
+| Append không crash | 12 | 7.850.000 | `36500a95…9b17a9` |
+| Append sau crash và replay | 16 | 10.900.000 | `dee53df5…e94b65b` |
+
+Merge sau replay khớp golden về số dòng, tổng COD và toàn bộ SHA-256. Append đã có thêm 7 dòng và 5.200.000 đồng so với golden ngay trong lượt không crash. Riêng replay làm append tăng thêm 4 dòng và 3.050.000 đồng so với lượt append không crash. Các giá trị SHA-256 đầy đủ nằm trong log đối chứng.
+
+**Kiểm tra và bằng chứng**
+
+- 5 test được chọn đều đạt, gồm 2 test autograder M3 và 3 test tình huống biên.
+- [Mã nguồn M3](../../lab/src/template.py#L158) · [Log pytest M3](../../lab/results/pytest-m3.txt) · [Log bốn lượt đối chứng](../../lab/results/m3-proof.txt)
+
+```powershell
+./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder lab/tests/test_edge_cases.py -k 'm3 or crash or replay' -q
+```
 
 ### M4 — Replication Slot Hygiene
 

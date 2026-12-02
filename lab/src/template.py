@@ -179,9 +179,29 @@ def consume_batch_with_sink(
            for every touched partition.
         6. Return number of processed messages.
     """
-    # TODO 4: Replace placeholder with at-least-once consumer loop.
-    _ = (broker, topic, group_id, sink, crash_after_n)
-    return 0
+    max_offsets: Dict[int, int] = {}
+    processed = 0
+    for msg in broker.poll_ordered_by_lsn(topic, group_id):
+        max_offsets[msg.partition] = max(max_offsets.get(msg.partition, -1), msg.offset)
+        if msg.value is not None:
+            event = msg.value
+            op = event["op"]
+            lsn = int(event["lsn"])
+            if op in ("c", "u", "r"):
+                row = event["after"]
+                write = sink.upsert_shipment if sink.mode == "merge" else sink.append_shipment
+                write(row["shipment_id"], row["depot_id"], row["cod_amount_vnd"], row["status"], lsn)
+            elif op == "d" and sink.mode == "merge":
+                before = event.get("before") or {}
+                sink.delete_shipment(before.get("shipment_id", msg.key), lsn)
+
+        processed += 1
+        if processed == crash_after_n:
+            raise SimulatedCrashError(f"Consumer crashed after {processed} messages")
+
+    for partition, offset in max_offsets.items():
+        broker.commit_offset(topic, group_id, partition, offset + 1)
+    return processed
 
 
 def run_crash_and_replay_proof(
@@ -212,24 +232,49 @@ def run_crash_and_replay_proof(
         - append_baseline_sha256: str
         - replay_extra_rows: int (append_count - append_baseline_count)
     """
-    # TODO 5: Implement Golden Run vs. Merge Crash-Replay vs. Append Crash-Replay.
-    _ = (events_path, crash_after_n)
+    path = events_path if events_path is not None else RAW_DATA_DIR / "logix_cod_events.jsonl"
+    with Path(path).open(encoding="utf-8") as event_file:
+        events = [json.loads(line) for line in event_file if line.strip()]
+
+    topic = "logix.public.cod_shipments"
+    group_id = "logix-m3"
+
+    def run(mode: str, crash_at: Optional[int] = None) -> CodSinkTable:
+        broker = LocalKafkaBroker()
+        broker.create_topic(topic, num_partitions=6)
+        for event in events:
+            broker.produce(topic, key=event["key"], value=event["value"])
+        sink = CodSinkTable(mode=mode)
+        try:
+            consume_batch_with_sink(broker, topic, group_id, sink, crash_after_n=crash_at)
+        except SimulatedCrashError:
+            consume_batch_with_sink(broker, topic, group_id, sink)
+        return sink
+
+    def metrics(sink: CodSinkTable) -> tuple[int, int, str]:
+        return sink.row_count(), sink.total_cod_vnd(), sink.sha256_checksum()
+
+    golden = metrics(run("merge"))
+    merge = metrics(run("merge", crash_after_n))
+    append_baseline = metrics(run("append"))
+    append = metrics(run("append", crash_after_n))
+
     return {
-        "golden_count": 0,
-        "golden_total_cod_vnd": 0,
-        "golden_sha256": "",
-        "merge_count": 0,
-        "merge_total_cod_vnd": 0,
-        "merge_sha256": "",
-        "merge_matches_golden": False,
-        "append_count": 0,
-        "append_total_cod_vnd": 0,
-        "append_sha256": "",
-        "append_corrupted": False,
-        "append_baseline_count": 0,
-        "append_baseline_total_cod_vnd": 0,
-        "append_baseline_sha256": "",
-        "replay_extra_rows": 0,
+        "golden_count": golden[0],
+        "golden_total_cod_vnd": golden[1],
+        "golden_sha256": golden[2],
+        "merge_count": merge[0],
+        "merge_total_cod_vnd": merge[1],
+        "merge_sha256": merge[2],
+        "merge_matches_golden": merge == golden,
+        "append_count": append[0],
+        "append_total_cod_vnd": append[1],
+        "append_sha256": append[2],
+        "append_corrupted": append != golden,
+        "append_baseline_count": append_baseline[0],
+        "append_baseline_total_cod_vnd": append_baseline[1],
+        "append_baseline_sha256": append_baseline[2],
+        "replay_extra_rows": append[0] - append_baseline[0],
     }
 
 
