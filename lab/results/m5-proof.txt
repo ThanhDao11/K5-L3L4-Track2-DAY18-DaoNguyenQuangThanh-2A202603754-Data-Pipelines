@@ -1,0 +1,4 @@
+﻿v1_baseline {'compatible': True, 'registered_version': 1, 'breaking_fields': [], 'reasons': []}
+v2_additive_with_default {'compatible': True, 'registered_version': 2, 'breaking_fields': [], 'reasons': []}
+v3_breaking_required_no_default {'compatible': False, 'registered_version': None, 'breaking_fields': ['customs_clearance_code'], 'reasons': ['customs_clearance_code: new required field has no default']}
+v4_breaking_type_change {'compatible': False, 'registered_version': None, 'breaking_fields': ['cod_amount_vnd'], 'reasons': ['cod_amount_vnd: type changed from int to string']}

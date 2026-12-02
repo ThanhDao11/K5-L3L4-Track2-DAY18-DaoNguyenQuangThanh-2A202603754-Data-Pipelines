@@ -1,4 +1,4 @@
-# Báo cáo cá nhân — Lab 18
+﻿# Báo cáo cá nhân — Lab 18
 
 ## 1. Thông tin
 
@@ -107,7 +107,6 @@ Tạm dừng connector của replication slot `logix_cod_slot` rồi tạo 12 l�
 **Kiểm tra và bằng chứng**
 
 - **1/1 test M4 đạt**. Số liệu trong bảng được lấy từ lần chạy trực tiếp `run_slot_hygiene_drill()`.
-- Commit tương ứng chưa được xác nhận trong lần kiểm tra local.
 - [Mã nguồn M4](../../lab/src/template.py#L284) · [Log pytest M4](../../lab/results/pytest-m4.txt) · [Log đo WAL](../../lab/results/m4-proof.txt)
 
 ```powershell
@@ -116,7 +115,29 @@ Tạm dừng connector của replication slot `logix_cod_slot` rồi tạo 12 l�
 
 ### M5 — Schema Evolution BACKWARD
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: v1 và v2 được chấp nhận; v3 và v4 bị từ chối với lý do và tên trường cụ thể.
+**Cách làm (CP5)**
+
+Đăng ký schema gốc v1 rồi lần lượt kiểm tra v2, v3 và v4 trên cùng một subject. Registry cục bộ áp dụng các quy tắc BACKWARD giản lược của lab và chỉ tăng phiên bản khi schema được chấp nhận.
+
+**Kết quả quan sát**
+
+| Schema | Kết quả | Lý do |
+| --- | --- | --- |
+| v1 | Chấp nhận, đăng ký phiên bản 1 | Schema đầu tiên của subject. |
+| v2 | Chấp nhận, đăng ký phiên bản 2 | Thêm trường tùy chọn `cod_fee_vnd` với mặc định `0`, nên bản ghi cũ vẫn đọc được. |
+| v3 | Từ chối | Thêm trường bắt buộc `customs_clearance_code` mà thiếu giá trị mặc định. |
+| v4 | Từ chối | Đổi kiểu của `cod_amount_vnd` từ `int` sang `string`. |
+
+Cả v3 và v4 đều trả về tên trường vi phạm và lý do cụ thể. Phiên bản đăng ký vẫn là 2.
+
+**Kiểm tra và bằng chứng**
+
+- **2/2 test M5 đạt**.
+- [Mã nguồn M5](../../lab/src/template.py#L321) · [Log pytest M5](../../lab/results/pytest-m5.txt) · [Kết quả kiểm tra bốn schema](../../lab/results/m5-proof.txt)
+
+```powershell
+./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -k m5 -q
+```
 
 ### Tham khảo Docker/dbt (tùy chọn, không cộng điểm)
 
