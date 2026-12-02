@@ -1,0 +1,1 @@
+﻿logix.outbox.event.Shipment LX-KEY-99 {'event_id': 'evt-1', 'event_type': 'ShipmentCreated'}

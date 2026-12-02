@@ -20,17 +20,49 @@ Dẫn đến code `../../lab/src/template.py` và log đã tạo trong `../../la
 
 ### M1 — Delete Visibility
 
-Hành vi: Cập nhật trạng thái của một vận đơn, xóa cứng một vận đơn khác rồi so sánh batch snapshot với lịch sử CDC. Sau đó, kiểm tra kiểu của payload trước khi đọc trường để xử lý tombstone an toàn.
+**Cách làm (CP1)**
 
-Batch trả về 9 vận đơn. Vận đơn đã xóa `LX-DEL-001` không xuất hiện và batch chỉ thấy trạng thái cuối `COD_COLLECTED` của `LX-HOP-001`. CDC ghi nhận 1 delete event (`op='d'`), 1 tombstone (`value=None`) và đủ chuỗi trạng thái `CREATED → IN_TRANSIT → DELIVERY_FAILED → COD_COLLECTED`. [Mã nguồn](../../lab/src/template.py#L35)
+Cập nhật trạng thái của một vận đơn, xóa cứng một vận đơn khác rồi đối chiếu batch snapshot với lịch sử CDC. Sau đó, kiểm tra kiểu của payload trước khi đọc trường để xử lý tombstone có `value=None`.
 
-- Lệnh kiểm tra đã chạy: `./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -q`
-- Bằng chứng: [lab/results/pytest-core.txt](../../lab/results/pytest-core.txt)
-- Commit tương ứng: 
+**Kết quả quan sát**
+
+| Luồng | Kết quả |
+| --- | --- |
+| Batch | Trả về 9 vận đơn. Thiếu vận đơn đã xóa `LX-DEL-001` và trạng thái trung gian `DELIVERY_FAILED`. Vận đơn `LX-HOP-001` có trạng thái cuối `COD_COLLECTED`. |
+| CDC | Ghi nhận 1 delete event (`op='d'`), 1 tombstone (`value=None`) và chuỗi `CREATED → IN_TRANSIT → DELIVERY_FAILED → COD_COLLECTED`. |
+
+**Kiểm tra và bằng chứng**
+
+- Cả **2 test M1 đều đạt**. Số liệu trong bảng được quan sát khi chạy trực tiếp hàm `run_delete_visibility_drill`.
+- [Mã nguồn M1](../../lab/src/template.py#L35) · [Log autograder core](../../lab/results/pytest-core.txt)
+
+```powershell
+./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -q
+```
 
 ### M2 — Transactional Outbox
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Ghi thành công có cả hai bảng; khi lỗi cả hai bảng rỗng; routing đúng topic, key và headers.
+**Cách làm (CP2)**
+
+Ghi vận đơn và sự kiện outbox trong cùng một transaction SQLite. Router dùng `aggregateid` làm key để các sự kiện của cùng một vận đơn vào cùng partition.
+
+**Kết quả quan sát**
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Commit thành công | `cod_shipments` và `outbox_events` mỗi bảng có 1 bản ghi. |
+| Tiêm lỗi sau khi ghi vận đơn | Transaction rollback trước khi ghi outbox. Cả hai bảng đều rỗng. |
+| Routing | Topic `logix.outbox.event.Shipment`, key `LX-KEY-99`. Ba sự kiện vào cùng partition theo thứ tự `CREATED → IN_TRANSIT → COD_COLLECTED`. |
+| Headers | Kiểm tra trực tiếp xác nhận `event_id=evt-1` và `event_type=ShipmentCreated`. |
+
+**Kiểm tra và bằng chứng**
+
+- Cả **3 test M2 đều đạt**.
+- [Mã nguồn M2](../../lab/src/template.py#L102) · [Log pytest M2](../../lab/results/pytest-m2.txt) · [Kết quả kiểm tra headers](../../lab/results/m2-routing.txt)
+
+```powershell
+./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -k m2 -q
+```
 
 ### M3 — Crash-and-Replay Proof
 
