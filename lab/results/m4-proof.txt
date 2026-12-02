@@ -1,0 +1,4 @@
+﻿{'alert_triggered': True,
+ 'lag_after_heartbeat_bytes': 0,
+ 'lag_while_paused_bytes': 50918,
+ 'retained_wal_after_drop_bytes': 0}

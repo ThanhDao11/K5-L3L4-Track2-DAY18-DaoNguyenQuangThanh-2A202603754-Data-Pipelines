@@ -1,4 +1,4 @@
-﻿# Báo cáo cá nhân — Lab 18
+# Báo cáo cá nhân — Lab 18
 
 ## 1. Thông tin
 
@@ -92,7 +92,27 @@ Merge sau replay khớp golden về số dòng, tổng COD và toàn bộ SHA-25
 
 ### M4 — Replication Slot Hygiene
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Lag vượt 32.768 byte; heartbeat đưa lag về 0; drop slot và reclaim đưa retained WAL về 0.
+**Cách làm (CP4)**
+
+Tạm dừng connector của replication slot `logix_cod_slot` rồi tạo 12 lượt ghi mô phỏng. Trong thời gian đó, nguồn tiếp tục tạo WAL và vị trí xác nhận của slot đứng yên.
+
+**Kết quả quan sát**
+
+| Thao tác | Kết quả |
+| --- | --- |
+| Tạm dừng connector và tiếp tục ghi | Lag đạt **50.918 byte**, vượt ngưỡng **32.768 byte** và kích hoạt cảnh báo. |
+| Khởi động lại connector và phát heartbeat | Vị trí xác nhận của slot tiến lên, đưa lag về **0 byte**. |
+| Drop slot rồi chạy reclaim | Lượng WAL giữ lại về **0 byte**. Trong mô phỏng, bước này dùng khi kết thúc lượt CDC và không còn cần giữ vị trí đọc của slot. |
+
+**Kiểm tra và bằng chứng**
+
+- **1/1 test M4 đạt**. Số liệu trong bảng được lấy từ lần chạy trực tiếp `run_slot_hygiene_drill()`.
+- Commit tương ứng chưa được xác nhận trong lần kiểm tra local.
+- [Mã nguồn M4](../../lab/src/template.py#L284) · [Log pytest M4](../../lab/results/pytest-m4.txt) · [Log đo WAL](../../lab/results/m4-proof.txt)
+
+```powershell
+./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -k m4 -q
+```
 
 ### M5 — Schema Evolution BACKWARD
 
