@@ -1,4 +1,4 @@
-﻿# Báo cáo cá nhân — Lab 18
+# Báo cáo cá nhân — Lab 18
 
 ## 1. Thông tin
 
@@ -6,17 +6,17 @@
 - MSSV: 2A202603754
 - Lớp: L3-T2
 - Repo bài nộp: [Repo hiện tại](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines)
-- Commit được nộp:
+- Commit mã nguồn đã kiểm tra: [`58701ec`](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines/commit/58701ec140e30c1439d066d81dd34969bf8cd965).
 - Python, hệ điều hành và phiên bản dependency thực tế:
 Python 3.15.2, 64bit, Windows 10, pytest 8.4.2, colorama 0.4.6, iniconfig 2.3.1, packaging 26.4, pluggy 1.7.0, Pygments 2.21.0, pip 26.2.2
 
 ## 2. Tóm tắt cách làm
 
-Mô tả luồng CDC → outbox → sink, bốn lượt đối chứng crash/replay và các checkpoint đã hoàn thành của Lab 18. Nêu giới hạn mô phỏng SQLite/Kafka/WAL cục bộ.
+CP1 đối chiếu batch với lịch sử CDC để quan sát trạng thái trung gian và sự kiện xóa. CP2 dùng transaction SQLite để ghi vận đơn cùng sự kiện outbox và định tuyến theo mã vận đơn. CP3 so sánh bốn lượt chạy theo hai loại sink (merge và append), mỗi loại có một lượt chạy bình thường và một lượt crash trước khi commit offset. CP4 đo WAL lag khi connector dừng và kiểm tra kết quả sau heartbeat, drop slot và reclaim. CP5 thử bốn phiên bản schema theo quy tắc BACKWARD của registry cục bộ. Các checkpoint dùng SQLite và các thành phần Kafka, WAL, schema registry mô phỏng của lab.
 
 ## 3. Kết quả và bằng chứng
 
-Dẫn đến code `../../lab/src/template.py` và log đã tạo trong `../../lab/results`. Không thay hướng dẫn bằng số mẫu của đề nếu chưa chạy ra kết quả đó.
+Mã triển khai nằm trong [template.py](../../lab/src/template.py). FROZEN xác nhận **17/17 tệp** khớp checksum. [Autograder core](../../lab/results/pytest-core.txt) đạt **10/10 test** và [bộ edge và FROZEN](../../lab/results/pytest-edge.txt) đạt **18/18 test**.
 
 ### M1 — Delete Visibility
 
@@ -34,10 +34,11 @@ Cập nhật trạng thái của một vận đơn, xóa cứng một vận đơ
 **Kiểm tra và bằng chứng**
 
 - Cả **2 test M1 đều đạt**. Số liệu trong bảng được quan sát khi chạy trực tiếp hàm `run_delete_visibility_drill`.
-- [Mã nguồn M1](../../lab/src/template.py#L35) · [Log autograder core](../../lab/results/pytest-core.txt)
+- Commit triển khai: [`fa55d68`](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines/commit/fa55d6856d3cdcec666fab5c87b6a53751706d97).
+- [Mã nguồn M1](../../lab/src/template.py#L35) · [Log pytest M1](../../lab/results/pytest-m1.md) · [Kết quả chạy trực tiếp](../../lab/results/m1-proof.txt)
 
 ```powershell
-./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -q
+./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -k m1 -q
 ```
 
 ### M2 — Transactional Outbox
@@ -58,6 +59,7 @@ Ghi vận đơn và sự kiện outbox trong cùng một transaction SQLite. Rou
 **Kiểm tra và bằng chứng**
 
 - Cả **3 test M2 đều đạt**.
+- Commit triển khai: [`f8f7b2b`](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines/commit/f8f7b2bae862d453cb0af06dbbd3d8bde992039c).
 - [Mã nguồn M2](../../lab/src/template.py#L102) · [Log pytest M2](../../lab/results/pytest-m2.txt) · [Kết quả kiểm tra headers](../../lab/results/m2-routing.txt)
 
 ```powershell
@@ -84,6 +86,7 @@ Merge sau replay khớp golden về số dòng, tổng COD và toàn bộ SHA-25
 **Kiểm tra và bằng chứng**
 
 - 5 test được chọn đều đạt, gồm 2 test autograder M3 và 3 test tình huống biên.
+- Commit triển khai: [`e4b2523`](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines/commit/e4b25238f0b33f451eeb22a89b21bf91a756770d).
 - [Mã nguồn M3](../../lab/src/template.py#L158) · [Log pytest M3](../../lab/results/pytest-m3.txt) · [Log bốn lượt đối chứng](../../lab/results/m3-proof.txt)
 
 ```powershell
@@ -107,6 +110,7 @@ Tạm dừng connector của replication slot `logix_cod_slot` rồi tạo 12 l�
 **Kiểm tra và bằng chứng**
 
 - **1/1 test M4 đạt**. Số liệu trong bảng được lấy từ lần chạy trực tiếp `run_slot_hygiene_drill()`.
+- Commit triển khai: [`9ce0c1e`](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines/commit/9ce0c1e31780b250a5dec50e104a80309f4f36d6).
 - [Mã nguồn M4](../../lab/src/template.py#L284) · [Log pytest M4](../../lab/results/pytest-m4.txt) · [Log đo WAL](../../lab/results/m4-proof.txt)
 
 ```powershell
@@ -133,28 +137,27 @@ Cả v3 và v4 đều trả về tên trường vi phạm và lý do cụ thể.
 **Kiểm tra và bằng chứng**
 
 - **2/2 test M5 đạt**.
+- Commit triển khai: [`58701ec`](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines/commit/58701ec140e30c1439d066d81dd34969bf8cd965).
 - [Mã nguồn M5](../../lab/src/template.py#L321) · [Log pytest M5](../../lab/results/pytest-m5.txt) · [Kết quả kiểm tra bốn schema](../../lab/results/m5-proof.txt)
 
 ```powershell
 ./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -k m5 -q
 ```
 
-### Tham khảo Docker/dbt (tùy chọn, không cộng điểm)
-
-Nếu đọc phần tham khảo, giải thích publication, replication slot, Outbox Event Router và dbt đối chiếu với engine của Lab 18. Không cần nộp log pytest stretch; nếu bỏ qua, ghi rõ.
-
 ## 4. Quyết định kỹ thuật
 
-Chọn một quyết định ảnh hưởng kết quả, giải thích đầu vào/đầu ra và đánh đổi. Phân biệt khái niệm production với phần engine mô phỏng.
+Sink ghi dữ liệu trước khi consumer commit offset. Nếu tiến trình dừng giữa hai thao tác, broker có thể giao lại các thông điệp đã được ghi. Với merge, sink dùng mã vận đơn để cập nhật cùng một bản ghi và dùng LSN để chặn thay đổi cũ. Cách này giữ kết quả sau replay trùng với golden trong mô phỏng at-least-once. Đổi lại, sink cần duy trì trạng thái theo khóa và LSN, kể cả dấu mốc sau khi xóa. Append đơn giản hơn và lưu được lịch sử sự kiện, nhưng replay làm tăng số dòng và tổng COD nếu dùng trực tiếp để tổng hợp.
 
 ## 5. Khó khăn và cách xử lý
 
-Ghi lỗi thực tế, cách tái hiện, sửa đổi và kiểm tra lại.
+- Để đo riêng tác động của replay lên append, dùng lượt append không crash làm mốc. Chênh lệch giữa hai lượt append là 4 dòng và 3.050.000 đồng.
 
 ## 6. Tự đánh giá và sử dụng AI
 
-Đối chiếu từng CP với docs/RUBRIC.md, nêu phần chưa đạt. Ghi công cụ AI, mục đích sử dụng và việc bạn đã tự kiểm chứng.
+Hai tiêu chí CP3 đều được kiểm tra qua bốn lượt đối chứng. Merge sau replay khớp golden, còn append tăng từ 12 lên 16 dòng.
+
+Codex hỗ trợ rà soát mã nguồn và log, chạy lại checker và pytest.
 
 ## 7. Tài liệu tham khảo
 
-Liệt kê nguồn và phần tham khảo, hoặc ghi không dùng nguồn ngoài.
+Không dùng nguồn ngoài, chỉ dùng nguồn trong bài Lab.
