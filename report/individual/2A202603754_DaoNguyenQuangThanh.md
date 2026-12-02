@@ -1,15 +1,14 @@
-# Báo cáo cá nhân — Lab 18
-
-Đổi tên thành MSSV_HoTen.md. Thay hướng dẫn bằng phần trình bày của bạn; không dùng AI viết thay báo cáo hoặc tạo kết quả.
+﻿# Báo cáo cá nhân — Lab 18
 
 ## 1. Thông tin
 
-- Họ và tên:
-- MSSV:
-- Lớp:
-- Repo bài nộp:
+- Họ và tên: Đào Nguyễn Quang Thành
+- MSSV: 2A202603754
+- Lớp: L3-T2
+- Repo bài nộp: [Repo hiện tại](https://github.com/ThanhDao11/K5-L3L4-Track2-DAY18-DaoNguyenQuangThanh-2A202603754-Data-Pipelines)
 - Commit được nộp:
 - Python, hệ điều hành và phiên bản dependency thực tế:
+Python 3.15.2, 64bit, Windows 10, pytest 8.4.2, colorama 0.4.6, iniconfig 2.3.1, packaging 26.4, pluggy 1.7.0, Pygments 2.21.0, pip 26.2.2
 
 ## 2. Tóm tắt cách làm
 
@@ -21,7 +20,13 @@ Dẫn đến code `../../lab/src/template.py` và log đã tạo trong `../../la
 
 ### M1 — Delete Visibility
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Batch không thấy LX-DEL-001 và DELIVERY_FAILED; CDC có delete, tombstone và đủ trạng thái trung gian.
+Hành vi: Cập nhật trạng thái của một vận đơn, xóa cứng một vận đơn khác rồi so sánh batch snapshot với lịch sử CDC. Sau đó, kiểm tra kiểu của payload trước khi đọc trường để xử lý tombstone an toàn.
+
+Batch trả về 9 vận đơn. Vận đơn đã xóa `LX-DEL-001` không xuất hiện và batch chỉ thấy trạng thái cuối `COD_COLLECTED` của `LX-HOP-001`. CDC ghi nhận 1 delete event (`op='d'`), 1 tombstone (`value=None`) và đủ chuỗi trạng thái `CREATED → IN_TRANSIT → DELIVERY_FAILED → COD_COLLECTED`. [Mã nguồn](../../lab/src/template.py#L35)
+
+- Lệnh kiểm tra đã chạy: `./.venv/Scripts/python.exe lab/tools/test_lab.py -p no:cacheprovider lab/tests/autograder -q`
+- Bằng chứng: [lab/results/pytest-core.txt](../../lab/results/pytest-core.txt)
+- Commit tương ứng: 
 
 ### M2 — Transactional Outbox
 

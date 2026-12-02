@@ -1,0 +1,49 @@
+{
+  "batch_shipment_ids": [
+    "LX-1001",
+    "LX-1002",
+    "LX-1003",
+    "LX-1004",
+    "LX-1005",
+    "LX-1006",
+    "LX-1007",
+    "LX-1008",
+    "LX-HOP-001"
+  ],
+  "batch_saw_delete": false,
+  "batch_saw_intermediate_failed": false,
+  "cdc_delete_events": [
+    {
+      "key": "LX-DEL-001",
+      "value": {
+        "op": "d",
+        "lsn": 14,
+        "ts_ms": 1764664000000,
+        "before": {
+          "cod_amount_vnd": 1500000,
+          "depot_id": "HN-CG",
+          "shipment_id": "LX-DEL-001",
+          "status": "CREATED",
+          "updated_at_ms": 1764657900000
+        },
+        "after": null,
+        "source": {
+          "db": "logix_ops",
+          "table": "cod_shipments"
+        }
+      }
+    }
+  ],
+  "tombstone_events": [
+    {
+      "key": "LX-DEL-001",
+      "value": null
+    }
+  ],
+  "cdc_hop_statuses": [
+    "CREATED",
+    "IN_TRANSIT",
+    "DELIVERY_FAILED",
+    "COD_COLLECTED"
+  ]
+}
